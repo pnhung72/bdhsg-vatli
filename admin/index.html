@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Soạn bài BDHSG</title>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<style>label{display:block;margin-top:14px;font-weight:600}textarea,select{width:100%;font:inherit;padding:8px;background:var(--nen);color:inherit;border:1px solid var(--xanh);border-radius:6px}input[type=checkbox]{width:auto}#xem{border-top:3px solid var(--xanh);margin-top:24px}</style>
+</head><body>
+<header><a href="../">Về trang học sinh</a></header>
+<main>
+<h1>Soạn bài</h1>
+<label>Mã truy cập GitHub (token)<input id="token" type="password" autocomplete="off"></label>
+<label><input id="nho" type="checkbox"> Nhớ trên máy này (không chọn nếu là máy dùng chung)</label>
+<label>Sửa bài đã đăng<select id="chon"><option value="">Bài mới</option></select></label>
+<form id="f">
+<label>Lớp<select name="lop"><option>10</option><option>11</option><option>12</option></select></label>
+<label>Chuyên đề<input name="chuyen_de"></label>
+<label>Tên bài<input name="ten"></label>
+<label>Dạng số<input name="dang" type="number" min="1" value="1"></label>
+<label>Mức độ<select name="muc_do"><option>vừa</option><option selected>khá</option><option>khó</option></select></label>
+<label>Link video YouTube (có thể để trống)<input name="video"></label>
+<p>Công thức đặt giữa hai dấu $, viết trọn trên một dòng. Ở ô nhiều dòng, mỗi dòng là một ý.</p>
+<label>Câu hỏi mở đầu<textarea name="mo_dau" rows="2"></textarea></label>
+<label>Mục tiêu<input name="muc_tieu"></label>
+<label>Kiến thức cốt lõi<textarea name="kien_thuc" rows="4"></textarea></label>
+<label>Lỗi sai thường gặp<textarea name="loi_sai" rows="3"></textarea></label>
+<label>Đề bài 1<textarea name="de1" rows="3"></textarea></label>
+<label>Lời giải bài 1<textarea name="giai1" rows="5"></textarea></label>
+<label>Đề bài 2<textarea name="de2" rows="3"></textarea></label>
+<label>Lời giải bài 2<textarea name="giai2" rows="5"></textarea></label>
+<label>Tổng kết<textarea name="tong_ket" rows="3"></textarea></label>
+<label>Tự luyện (mỗi dòng: đề || đáp án)<textarea name="tu_luyen" rows="4"></textarea></label>
+</form>
+<button id="nutXem">Xem trước</button><button id="nutDang">Đăng bài</button>
+<p id="bao" role="status"></p>
+<div id="xem"></div>
+</main>
+<script>
+const API = 'https://api.github.com/repos/pnhung72/bdhsg-vatli/contents/';
+const $ = s => document.querySelector(s), f = $('#f');
+const bao = t => $('#bao').textContent = t;
+const dong = s => s.split('\n').map(x => x.trim()).filter(Boolean);
+let sua = null; // {id, sha} cua bai dang sua
+
+$('#token').value = sessionStorage.bdhsg_token || localStorage.bdhsg_token || '';
+$('#nho').checked = !!localStorage.bdhsg_token;
+function luuToken() {
+  const t = $('#token').value.trim();
+  sessionStorage.bdhsg_token = t;
+  if ($('#nho').checked) localStorage.bdhsg_token = t; else localStorage.removeItem('bdhsg_token');
+  return t;
+}
+async function goi(path, body) {
+  const t = luuToken();
+  const r = await fetch(API + path, { method: body ? 'PUT' : 'GET', cache: 'no-store',
+    headers: { Accept: 'application/vnd.github+json', ...(t && { Authorization: 'Bearer ' + t }) },
+    body: body && JSON.stringify(body) });
+  if (r.status === 404 && !body) return null;
+  if (!r.ok) throw new Error({ 401: 'Token sai hoặc hết hạn.', 403: 'Token thiếu quyền Contents: Read and write.', 404: 'Token chưa được cấp cho repo này.', 409: 'Dữ liệu vừa thay đổi, hãy bấm Đăng lại.' }[r.status] || 'GitHub báo lỗi ' + r.status);
+  return r.json();
+}
+async function doc(path) {
+  const r = await goi(path);
+  if (!r) return null;
+  const bytes = Uint8Array.from(atob(r.content.replace(/\n/g, '')), c => c.charCodeAt(0));
+  return { sha: r.sha, data: JSON.parse(new TextDecoder().decode(bytes)) };
+}
+function ghi(path, data, sha) {
+  let s = '';
+  new TextEncoder().encode(JSON.stringify(data, null, 2)).forEach(b => s += String.fromCharCode(b));
+  return goi(path, { message: 'Soan bai: ' + path, content: btoa(s), sha });
+}
+function noiDung() {
+  const v = Object.fromEntries(new FormData(f));
+  return { mo_dau: v.mo_dau, muc_tieu: v.muc_tieu, kien_thuc: dong(v.kien_thuc), loi_sai: dong(v.loi_sai),
+    bai: [1, 2].filter(i => v['de' + i].trim()).map(i => ({ ten: i === 1 ? 'Bài 1: mức vừa' : 'Bài 2: nâng cao', de: v['de' + i], giai: dong(v['giai' + i]) })),
+    tong_ket: dong(v.tong_ket),
+    tu_luyen: dong(v.tu_luyen).map(x => { const [de, ...d] = x.split('||'); return { de: de.trim(), dap_an: d.join('||').trim() }; }) };
+}
+function xemTruoc() {
+  const b = noiDung(), x = $('#xem');
+  x.replaceChildren();
+  const them = (tag, t) => { const e = document.createElement(tag); e.textContent = t; x.append(e); };
+  const muc = (ten, ds) => { them('h2', ten); ds.forEach(t => them('p', t)); };
+  muc('Câu hỏi mở đầu', [b.mo_dau, 'Mục tiêu: ' + b.muc_tieu]);
+  muc('Kiến thức cốt lõi', b.kien_thuc);
+  muc('Lỗi sai thường gặp', b.loi_sai);
+  b.bai.forEach(a => muc(a.ten, [a.de, ...a.giai]));
+  muc('Tổng kết', b.tong_ket);
+  muc('Tự luyện', b.tu_luyen.flatMap(a => [a.de, 'Đáp án: ' + a.dap_an]));
+  renderMathInElement(x, { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }] });
+}
+async function dang() {
+  const v = Object.fromEntries(new FormData(f));
+  if (!$('#token').value.trim()) return bao('Hãy dán token trước khi đăng.');
+  if (!v.chuyen_de.trim() || !v.ten.trim()) return bao('Cần điền Chuyên đề và Tên bài.');
+  const yt = v.video.trim() ? (v.video.trim().match(/(?:youtu\.be\/|v=|shorts\/|embed\/|^)([\w-]{11})(?![\w-])/) || [])[1] : '';
+  if (yt === undefined) return bao('Link video chưa đúng.');
+  const so = String(v.dang).padStart(2, '0');
+  const slug = v.chuyen_de.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  const id = sua ? sua.id : `vl${v.lop}-${slug}-d${so}`;
+  $('#nutDang').disabled = true;
+  bao('Đang đăng…');
+  try {
+    const cu = await doc(`data/lessons/${id}.json`);
+    if (cu && !sua) throw new Error('Đã có bài cùng lớp, chuyên đề, dạng. Chọn bài đó ở mục Sửa hoặc đổi số dạng.');
+    if (sua && cu && cu.sha !== sua.sha) throw new Error('Bài này đã được sửa ở nơi khác. Chọn lại bài để tải bản mới.');
+    const kq = await ghi(`data/lessons/${id}.json`, noiDung(), cu && cu.sha);
+    sua = { id, sha: kq.content.sha };
+    const ds = await doc('data/lessons.json');
+    let m = ds.data.find(x => x.id === id);
+    if (!m) ds.data.push(m = { id, video_label: '', youtube_id: '' });
+    Object.assign(m, { lop: +v.lop, chuyen_de: v.chuyen_de.trim(), dang: so, muc_do: v.muc_do, youtube_id: yt,
+      tieu_de: `[BDHSG Vật lí ${v.lop}] ${v.ten.trim()} - Dạng ${so}` });
+    await ghi('data/lessons.json', ds.data, ds.sha);
+    delete localStorage.bdhsg_nhap;
+    bao('Đã đăng. Trang học sinh cập nhật sau 1–3 phút.');
+  } catch (e) { bao(e.message); }
+  $('#nutDang').disabled = false;
+}
+async function chonBai() {
+  const id = $('#chon').value;
+  f.reset(); sua = null; $('#xem').replaceChildren();
+  if (!id) return bao('');
+  try {
+    const m = (await doc('data/lessons.json')).data.find(x => x.id === id);
+    const c = await doc(`data/lessons/${id}.json`), b = c.data;
+    const gan = (k, val) => f.elements[k].value = val || '';
+    ['lop', 'chuyen_de', 'muc_do'].forEach(k => gan(k, m[k]));
+    gan('dang', +m.dang); gan('video', m.youtube_id);
+    gan('ten', m.tieu_de.replace(/^\[.*?\]\s*/, '').replace(/\s*- Dạng \d+$/, ''));
+    gan('mo_dau', b.mo_dau); gan('muc_tieu', b.muc_tieu);
+    ['kien_thuc', 'loi_sai', 'tong_ket'].forEach(k => gan(k, b[k].join('\n')));
+    b.bai.slice(0, 2).forEach((a, i) => { gan('de' + (i + 1), a.de); gan('giai' + (i + 1), a.giai.join('\n')); });
+    gan('tu_luyen', b.tu_luyen.map(a => a.de + ' || ' + a.dap_an).join('\n'));
+    sua = { id, sha: c.sha };
+    bao('Đã tải bài để sửa.');
+  } catch (e) { bao(e.message); }
+}
+try { const n = JSON.parse(localStorage.bdhsg_nhap || '{}'); for (const k in n) f.elements[k].value = n[k]; } catch {}
+f.oninput = () => { if (!sua) localStorage.bdhsg_nhap = JSON.stringify(Object.fromEntries(new FormData(f))); };
+f.onsubmit = e => e.preventDefault();
+$('#nutXem').onclick = xemTruoc;
+$('#nutDang').onclick = dang;
+$('#chon').onchange = chonBai;
+fetch('../data/lessons.json', { cache: 'no-cache' }).then(r => r.json()).then(ds =>
+  ds.forEach(m => $('#chon').add(new Option(m.tieu_de, m.id)))).catch(() => bao('Chưa tải được danh sách bài.'));
+</script>
+</body></html>
