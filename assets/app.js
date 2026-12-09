@@ -1,0 +1,73 @@
+const $ = s => document.querySelector(s);
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+const toan = node => renderMathInElement(node, { delimiters: [
+  { left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }] });
+const tai = async url => {
+  const r = await fetch(url, { cache: 'no-cache' });
+  if (!r.ok) throw new Error(url);
+  return r.json();
+};
+const khongDau = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
+
+async function trangChu() {
+  const ds = await tai('data/lessons.json');
+  let lop = '';
+  const ve = () => {
+    const q = khongDau($('#tim').value);
+    const loc = ds.filter(b => (!lop || String(b.lop) === lop) && khongDau(b.tieu_de + ' ' + b.chuyen_de).includes(q));
+    $('#ds').replaceChildren(...loc.map(b => {
+      const li = el('li'), a = el('a', b.tieu_de);
+      a.href = 'bai.html?id=' + encodeURIComponent(b.id);
+      li.append(a, el('span', `Lớp ${b.lop}, ${b.chuyen_de}, mức ${b.muc_do}`));
+      return li;
+    }));
+    if (!loc.length) $('#ds').append(el('li', 'Chưa có bài phù hợp. Thử lớp khác hoặc từ khóa ngắn hơn.'));
+  };
+  $('#tim').oninput = ve;
+  document.querySelectorAll('#lop button').forEach(n => n.onclick = () => {
+    lop = n.dataset.lop;
+    document.querySelectorAll('#lop button').forEach(m => m.setAttribute('aria-pressed', m === n));
+    ve();
+  });
+  ve();
+}
+
+async function trangBai() {
+  const id = new URLSearchParams(location.search).get('id') || '';
+  if (!/^[\w-]+$/.test(id)) throw new Error('id');
+  const [ds, b] = await Promise.all([tai('data/lessons.json'), tai(`data/lessons/${id}.json`)]);
+  const i = ds.findIndex(x => x.id === id), m = ds[i], main = $('#bai');
+  main.replaceChildren(el('h1', m.tieu_de));
+  document.title = m.tieu_de;
+  if (/^[\w-]{11}$/.test(m.youtube_id)) {
+    const f = el('iframe');
+    f.src = 'https://www.youtube-nocookie.com/embed/' + m.youtube_id;
+    f.allowFullscreen = true; f.title = m.tieu_de;
+    main.append(f);
+  } else main.append(el('p', 'Video của bài này sẽ được bổ sung.'));
+  const muc = (ten, ...nd) => main.append(el('h2', ten), ...nd);
+  const list = (a, cls, tag = 'ul') => { const u = el(tag, '', cls); u.append(...a.map(t => el('li', t))); return u; };
+  const an = (nhan, nd) => { const d = el('details'); d.append(el('summary', nhan), nd); return d; };
+  muc('Câu hỏi mở đầu', el('p', b.mo_dau), el('p', 'Mục tiêu: ' + b.muc_tieu));
+  muc('Kiến thức cốt lõi', list(b.kien_thuc));
+  muc('Lỗi sai thường gặp', list(b.loi_sai, 'sai'));
+  b.bai.forEach(x => muc(x.ten, el('p', x.de), an('Xem lời giải', list(x.giai, '', 'ol'))));
+  muc('Tổng kết', list(b.tong_ket));
+  muc('Tự luyện', ...b.tu_luyen.flatMap(x => [el('p', x.de), an('Xem đáp án', el('p', x.dap_an))]));
+  const nav = el('p');
+  [[ds[i - 1], 'Bài trước'], [ds[i + 1], 'Bài sau']].forEach(([x, t]) => {
+    if (!x) return;
+    const a = el('a', t); a.href = 'bai.html?id=' + x.id; nav.append(a, ' ');
+  });
+  main.append(nav);
+  toan(main);
+}
+
+($('#bai') ? trangBai() : trangChu()).catch(() => {
+  ($('#bai') || $('#ds')).replaceChildren(el('p', 'Không tải được dữ liệu. Kiểm tra đường dẫn bài hoặc thử tải lại trang.'));
+});

@@ -1,0 +1,44 @@
+{
+  "mo_dau": "Hai xe cùng đi về một ngã tư. Lúc nào chúng gần nhau nhất, và có phải đó là lúc một xe tới ngã tư?",
+  "muc_tieu": "Tìm được khoảng cách ngắn nhất và biết kiểm tra điều kiện của nghiệm.",
+  "kien_thuc": [
+    "Hai đường vuông góc: $d^2=x^2+y^2$.",
+    "Chuyển động thẳng đều về O: $x=x_0-v_1t$, $y=y_0-v_2t$.",
+    "Tìm cực tiểu của tam thức $d^2(t)$ tại đỉnh parabol."
+  ],
+  "loi_sai": [
+    "Cho rằng gần nhau nhất khi một xe tới ngã tư.",
+    "Dùng công thức cũ khi chuyển động đã thay đổi (xe dừng, đổi vận tốc)."
+  ],
+  "bai": [
+    {
+      "ten": "Bài 1: mức vừa",
+      "de": "Hai đường vuông góc cắt nhau tại O. Xe A cách O 100 m, đi về O với $v_1=8$ m/s. Cùng lúc, xe B cách O 120 m, đi về O với $v_2=6$ m/s. Tìm khoảng cách ngắn nhất giữa hai xe.",
+      "giai": [
+        "$d^2=(100-8t)^2+(120-6t)^2=100t^2-3040t+24400$.",
+        "$d^2$ nhỏ nhất khi $t=\\dfrac{3040}{200}=15{,}2$ s.",
+        "Khi đó $x=-21{,}6$ m (A đã qua O), $y=28{,}8$ m, nên $d_{min}=36$ m."
+      ]
+    },
+    {
+      "ten": "Bài 2: có bẫy",
+      "de": "Giữ dữ kiện bài 1, nhưng sau 10 s xe A dừng lại. Tìm khoảng cách ngắn nhất.",
+      "giai": [
+        "Với $t\\le 10$ s, $d$ luôn giảm vì $10<15{,}2$.",
+        "Sau 10 s, A đứng yên cách O: $100-80=20$ m. Khi đó $d^2=20^2+(120-6t)^2$.",
+        "$d_{min}=20$ m khi $t=20$ s. Đáp số 36 m của bài 1 không còn đúng."
+      ]
+    }
+  ],
+  "tong_ket": [
+    "Viết tọa độ theo thời gian.",
+    "Tìm cực tiểu của bình phương khoảng cách.",
+    "Kiểm tra nghiệm có nằm trong giai đoạn chuyển động đang xét không."
+  ],
+  "tu_luyen": [
+    {
+      "de": "A cách O 60 m, $v_1=4$ m/s; B cách O 80 m, $v_2=3$ m/s, cùng đi về O trên hai đường vuông góc. Tìm $d_{min}$ và thời điểm đạt được.",
+      "dap_an": "$t=19{,}2$ s, $d_{min}=28$ m."
+    }
+  ]
+}
