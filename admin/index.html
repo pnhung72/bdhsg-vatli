@@ -20,7 +20,7 @@
 <label>Dạng số<input name="dang" type="number" min="1" value="1"></label>
 <label>Mức độ<select name="muc_do"><option>vừa</option><option selected>khá</option><option>khó</option></select></label>
 <label>Link video YouTube (có thể để trống)<input name="video"></label>
-<p>Công thức đặt giữa hai dấu $, viết trọn trên một dòng. Ở ô nhiều dòng, mỗi dòng là một ý.</p>
+<p>Công thức đặt giữa hai dấu $, viết trọn trên một dòng. Ở ô nhiều dòng, mỗi dòng là một ý. Chèn hình: sao chép ảnh rồi Ctrl+V, hoặc kéo file ảnh vào ô nhiều dòng.</p>
 <label>Câu hỏi mở đầu<textarea name="mo_dau" rows="2"></textarea></label>
 <label>Mục tiêu<input name="muc_tieu"></label>
 <label>Kiến thức cốt lõi<textarea name="kien_thuc" rows="4"></textarea></label>
@@ -42,6 +42,34 @@ const $ = s => document.querySelector(s), f = $('#f');
 const bao = t => $('#bao').textContent = t;
 const dong = s => s.split('\n').map(x => x.trim()).filter(Boolean);
 let sua = null; // {id, sha} cua bai dang sua
+const tam = {}; // anh vua tai, de xem truoc ngay
+function chen(e, text, goc = '', tam = {}) {
+  String(text).split(/(\[hinh:\s*img\/[\w.-]+\s*\])/).forEach(p => {
+    const m = p.match(/^\[hinh:\s*(img\/[\w.-]+)\s*\]$/);
+    if (!m) return e.append(p);
+    const i = document.createElement('img');
+    i.src = tam[m[1]] || goc + m[1]; i.alt = 'Hình minh họa'; i.loading = 'lazy';
+    i.style.cssText = 'display:block;max-width:100%;margin:8px auto;background:#fff';
+    e.append(i);
+  });
+}
+async function themAnh(file, o) {
+  if (!$('#token').value.trim()) return bao('Hãy dán token trước khi chèn hình.');
+  bao('Đang tải hình lên…');
+  try {
+    const bm = await createImageBitmap(file), k = Math.min(1, 1200 / bm.width);
+    const c = document.createElement('canvas');
+    c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k);
+    c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height);
+    const url = c.toDataURL('image/webp', 0.8);
+    const path = `img/h${Date.now()}.webp`;
+    await goi(path, { message: 'Them hinh ' + path, content: url.split(',')[1] });
+    tam[path] = url;
+    o.setRangeText(`[hinh: ${path}]`, o.selectionStart, o.selectionEnd, 'end');
+    o.dispatchEvent(new Event('input', { bubbles: true }));
+    bao('Đã chèn hình. Bấm Xem trước để kiểm tra.');
+  } catch (e) { bao('Không chèn được hình. ' + e.message); }
+}
 
 $('#token').value = sessionStorage.bdhsg_token || localStorage.bdhsg_token || '';
 $('#nho').checked = !!localStorage.bdhsg_token;
@@ -81,7 +109,7 @@ function noiDung() {
 function xemTruoc() {
   const b = noiDung(), x = $('#xem');
   x.replaceChildren();
-  const them = (tag, t) => { const e = document.createElement(tag); e.textContent = t; x.append(e); };
+  const them = (tag, t) => { const e = document.createElement(tag); chen(e, t, '../', tam); x.append(e); };
   const muc = (ten, ds) => { them('h2', ten); ds.forEach(t => them('p', t)); };
   muc('Câu hỏi mở đầu', [b.mo_dau, 'Mục tiêu: ' + b.muc_tieu]);
   muc('Kiến thức cốt lõi', b.kien_thuc);
@@ -141,6 +169,18 @@ async function chonBai() {
 try { const n = JSON.parse(localStorage.bdhsg_nhap || '{}'); for (const k in n) f.elements[k].value = n[k]; } catch {}
 f.oninput = () => { if (!sua) localStorage.bdhsg_nhap = JSON.stringify(Object.fromEntries(new FormData(f))); };
 f.onsubmit = e => e.preventDefault();
+const anh = d => [...d.files].find(x => x.type.startsWith('image/'));
+f.addEventListener('paste', e => {
+  const a = anh(e.clipboardData);
+  if (a && e.target.tagName === 'TEXTAREA' && !e.clipboardData.getData('text/plain')) { e.preventDefault(); themAnh(a, e.target); }
+});
+f.addEventListener('dragover', e => e.preventDefault());
+f.addEventListener('drop', e => {
+  const a = anh(e.dataTransfer);
+  if (!e.dataTransfer.files.length) return;
+  e.preventDefault();
+  if (a && e.target.tagName === 'TEXTAREA') themAnh(a, e.target);
+});
 $('#nutXem').onclick = xemTruoc;
 $('#nutDang').onclick = dang;
 $('#chon').onchange = chonBai;

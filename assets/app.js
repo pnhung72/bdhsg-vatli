@@ -1,7 +1,17 @@
 const $ = s => document.querySelector(s);
+function chen(e, text, goc = '', tam = {}) {
+  String(text).split(/(\[hinh:\s*img\/[\w.-]+\s*\])/).forEach(p => {
+    const m = p.match(/^\[hinh:\s*(img\/[\w.-]+)\s*\]$/);
+    if (!m) return e.append(p);
+    const i = document.createElement('img');
+    i.src = tam[m[1]] || goc + m[1]; i.alt = 'Hình minh họa'; i.loading = 'lazy';
+    i.style.cssText = 'display:block;max-width:100%;margin:8px auto;background:#fff';
+    e.append(i);
+  });
+}
 function el(tag, text, cls) {
   const e = document.createElement(tag);
-  if (text) e.textContent = text;
+  if (text) chen(e, text);
   if (cls) e.className = cls;
   return e;
 }
