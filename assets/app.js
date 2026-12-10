@@ -1,4 +1,5 @@
 const $ = s => document.querySelector(s);
+const laThay = (() => { try { return !!localStorage.bdhsg_token; } catch { return false; } })();
 function chen(e, text, goc = '', tam = {}) {
   String(text).split(/(\[hinh:\s*img\/[\w.-]+\s*\])/).forEach(p => {
     const m = p.match(/^\[hinh:\s*(img\/[\w.-]+)\s*\]$/);
@@ -25,13 +26,13 @@ const tai = async url => {
 const khongDau = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
 
 async function trangChu() {
-  const ds = await tai('data/lessons.json');
+  const ds = (await tai('data/lessons.json')).filter(b => laThay || !b.nhap);
   let lop = '';
   const ve = () => {
     const q = khongDau($('#tim').value);
     const loc = ds.filter(b => (!lop || String(b.lop) === lop) && khongDau(b.tieu_de + ' ' + b.chuyen_de).includes(q));
     $('#ds').replaceChildren(...loc.map(b => {
-      const li = el('li'), a = el('a', b.tieu_de);
+      const li = el('li'), a = el('a', b.tieu_de + (b.nhap ? ' (nháp)' : ''));
       a.href = 'bai.html?id=' + encodeURIComponent(b.id);
       li.append(a, el('span', `Lớp ${b.lop}, ${b.chuyen_de}, mức ${b.muc_do}`));
       return li;
@@ -50,7 +51,8 @@ async function trangChu() {
 async function trangBai() {
   const id = new URLSearchParams(location.search).get('id') || '';
   if (!/^[\w-]+$/.test(id)) throw new Error('id');
-  const [ds, b] = await Promise.all([tai('data/lessons.json'), tai(`data/lessons/${id}.json`)]);
+  const [tatCa, b] = await Promise.all([tai('data/lessons.json'), tai(`data/lessons/${id}.json`)]);
+  const ds = tatCa.filter(x => laThay || !x.nhap || x.id === id);
   const i = ds.findIndex(x => x.id === id), m = ds[i], main = $('#bai');
   main.replaceChildren(el('h1', m.tieu_de));
   document.title = m.tieu_de;
@@ -60,10 +62,13 @@ async function trangBai() {
     f.allowFullscreen = true; f.title = m.tieu_de;
     main.append(f);
   } else main.append(el('p', 'Video của bài này sẽ được bổ sung.'));
-  const muc = (ten, ...nd) => main.append(el('h2', ten), ...nd);
+  const muc = (ten, ...nd) => {
+    nd = nd.filter(n => n.textContent.trim() || n.querySelector('img'));
+    if (nd.length) main.append(el('h2', ten), ...nd);
+  };
   const list = (a, cls, tag = 'ul') => { const u = el(tag, '', cls); u.append(...a.map(t => el('li', t))); return u; };
   const an = (nhan, nd) => { const d = el('details'); d.append(el('summary', nhan), nd); return d; };
-  muc('Câu hỏi mở đầu', el('p', b.mo_dau), el('p', 'Mục tiêu: ' + b.muc_tieu));
+  muc('Câu hỏi mở đầu', el('p', b.mo_dau), el('p', b.muc_tieu && 'Mục tiêu: ' + b.muc_tieu));
   muc('Kiến thức cốt lõi', list(b.kien_thuc));
   muc('Lỗi sai thường gặp', list(b.loi_sai, 'sai'));
   b.bai.forEach(x => muc(x.ten, el('p', x.de), an('Xem lời giải', list(x.giai, '', 'ol'))));

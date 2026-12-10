@@ -31,6 +31,7 @@
 <label>Lời giải bài 2<textarea name="giai2" rows="5"></textarea></label>
 <label>Tổng kết<textarea name="tong_ket" rows="3"></textarea></label>
 <label>Tự luyện (mỗi dòng: đề || đáp án)<textarea name="tu_luyen" rows="4"></textarea></label>
+<label><input name="nhap" type="checkbox"> Ẩn với học sinh (bài đang soạn dở)</label>
 </form>
 <button id="nutXem">Xem trước</button><button id="nutDang">Đăng bài</button><button id="nutXoa">Xóa bài</button>
 <p id="bao" role="status"></p>
@@ -139,11 +140,11 @@ async function dang() {
     const ds = await doc('data/lessons.json');
     let m = ds.data.find(x => x.id === id);
     if (!m) ds.data.push(m = { id, video_label: '', youtube_id: '' });
-    Object.assign(m, { lop: +v.lop, chuyen_de: v.chuyen_de.trim(), dang: so, muc_do: v.muc_do, youtube_id: yt,
+    Object.assign(m, { lop: +v.lop, chuyen_de: v.chuyen_de.trim(), dang: so, muc_do: v.muc_do, youtube_id: yt, nhap: !!v.nhap,
       tieu_de: `[BDHSG Vật lí ${v.lop}] ${v.ten.trim()} - Dạng ${so}` });
     await ghi('data/lessons.json', ds.data, ds.sha);
     delete localStorage.bdhsg_nhap;
-    bao('Đã đăng. Trang học sinh cập nhật sau 1–3 phút.');
+    bao(v.nhap ? 'Đã lưu bài ẩn. Học sinh chưa thấy trong danh sách.' : 'Đã đăng. Trang học sinh cập nhật sau 1–3 phút.');
   } catch (e) { bao(e.message); }
   $('#nutDang').disabled = false;
 }
@@ -181,6 +182,7 @@ async function chonBai() {
     ['kien_thuc', 'loi_sai', 'tong_ket'].forEach(k => gan(k, b[k].join('\n')));
     b.bai.slice(0, 2).forEach((a, i) => { gan('de' + (i + 1), a.de); gan('giai' + (i + 1), a.giai.join('\n')); });
     gan('tu_luyen', b.tu_luyen.map(a => a.de + ' || ' + a.dap_an).join('\n'));
+    f.elements.nhap.checked = !!m.nhap;
     sua = { id, sha: c.sha };
     bao('Đã tải bài để sửa.');
   } catch (e) { bao(e.message); }
@@ -205,6 +207,6 @@ $('#nutDang').onclick = dang;
 $('#nutXoa').onclick = xoa;
 $('#chon').onchange = chonBai;
 fetch('../data/lessons.json', { cache: 'no-cache' }).then(r => r.json()).then(ds =>
-  ds.forEach(m => $('#chon').add(new Option(m.tieu_de, m.id)))).catch(() => bao('Chưa tải được danh sách bài.'));
+  ds.forEach(m => $('#chon').add(new Option(m.tieu_de + (m.nhap ? ' (nháp)' : ''), m.id)))).catch(() => bao('Chưa tải được danh sách bài.'));
 </script>
 </body></html>
