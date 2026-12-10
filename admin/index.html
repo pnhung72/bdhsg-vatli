@@ -32,7 +32,7 @@
 <label>Tổng kết<textarea name="tong_ket" rows="3"></textarea></label>
 <label>Tự luyện (mỗi dòng: đề || đáp án)<textarea name="tu_luyen" rows="4"></textarea></label>
 </form>
-<button id="nutXem">Xem trước</button><button id="nutDang">Đăng bài</button>
+<button id="nutXem">Xem trước</button><button id="nutDang">Đăng bài</button><button id="nutXoa">Xóa bài</button>
 <p id="bao" role="status"></p>
 <div id="xem"></div>
 </main>
@@ -79,9 +79,9 @@ function luuToken() {
   if ($('#nho').checked) localStorage.bdhsg_token = t; else localStorage.removeItem('bdhsg_token');
   return t;
 }
-async function goi(path, body) {
+async function goi(path, body, method = body ? 'PUT' : 'GET') {
   const t = luuToken();
-  const r = await fetch(API + path, { method: body ? 'PUT' : 'GET', cache: 'no-store',
+  const r = await fetch(API + path, { method, cache: 'no-store',
     headers: { Accept: 'application/vnd.github+json', ...(t && { Authorization: 'Bearer ' + t }) },
     body: body && JSON.stringify(body) });
   if (r.status === 404 && !body) return null;
@@ -147,6 +147,25 @@ async function dang() {
   } catch (e) { bao(e.message); }
   $('#nutDang').disabled = false;
 }
+async function xoa() {
+  if (!sua) return bao('Chọn bài cần xóa ở mục Sửa bài đã đăng.');
+  const id = sua.id;
+  const o = [...$('#chon').options].find(x => x.value === id);
+  if (!confirm('Xóa hẳn bài này?\n' + (o ? o.text : id))) return;
+  $('#nutXoa').disabled = true;
+  bao('Đang xóa…');
+  try {
+    const ds = await doc('data/lessons.json');
+    await ghi('data/lessons.json', ds.data.filter(x => x.id !== id), ds.sha);
+    const c = await doc(`data/lessons/${id}.json`);
+    if (c) await goi(`data/lessons/${id}.json`, { message: 'Xoa bai ' + id, sha: c.sha }, 'DELETE');
+    if (o) o.remove();
+    f.reset(); sua = null; $('#chon').value = ''; $('#xem').replaceChildren();
+    delete localStorage.bdhsg_nhap;
+    bao('Đã xóa bài. Trang học sinh cập nhật sau 1–3 phút.');
+  } catch (e) { bao(e.message); }
+  $('#nutXoa').disabled = false;
+}
 async function chonBai() {
   const id = $('#chon').value;
   f.reset(); sua = null; $('#xem').replaceChildren();
@@ -183,6 +202,7 @@ f.addEventListener('drop', e => {
 });
 $('#nutXem').onclick = xemTruoc;
 $('#nutDang').onclick = dang;
+$('#nutXoa').onclick = xoa;
 $('#chon').onchange = chonBai;
 fetch('../data/lessons.json', { cache: 'no-cache' }).then(r => r.json()).then(ds =>
   ds.forEach(m => $('#chon').add(new Option(m.tieu_de, m.id)))).catch(() => bao('Chưa tải được danh sách bài.'));
