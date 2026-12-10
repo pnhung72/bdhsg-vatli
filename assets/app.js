@@ -143,3 +143,20 @@ async function trangBai() {
   a.style.cssText = 'margin-left:auto;margin-right:16px;padding:4px 14px;border:1px solid currentColor;border-radius:99px;text-decoration:none';
   dau.insertBefore(a, dau.lastElementChild);
 })();
+
+// Hàng tab đề thi, mức độ tăng dần
+(() => {
+  const dau = document.querySelector('header');
+  if (!dau) return;
+  const nav = document.createElement('nav');
+  nav.style.cssText = 'display:flex;gap:8px;overflow-x:auto;padding:8px 16px;white-space:nowrap';
+  [['./', 'Bài giảng'], ['dethi.html#hsgqg', 'HSG Quốc gia'], ['dethi.html#tst', 'Chọn đội tuyển'],
+   ['dethi.html#apho', 'APhO'], ['dethi.html#eupho', 'EuPhO'], ['dethi.html#ipho', 'IPhO'], ['dethi.html#khac', 'Kì thi khác']]
+    .forEach(([href, ten]) => {
+      const a = document.createElement('a');
+      a.href = href; a.textContent = ten;
+      a.style.cssText = 'padding:4px 12px;border:1px solid currentColor;border-radius:99px;text-decoration:none';
+      nav.append(a);
+    });
+  dau.after(nav);
+})();

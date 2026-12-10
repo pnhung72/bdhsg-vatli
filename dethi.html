@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đề thi HSG Vật lí</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header><a href="./">Bồi dưỡng HSG Vật lí</a></header>
+<nav id="tab" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:12px"></nav>
+<main>
+  <h1 id="ten"></h1>
+  <div id="ds"></div>
+  <section id="them" hidden>
+    <h2>Thêm đề hoặc lời giải</h2>
+    <p><label>Năm <input id="nam" type="number" min="1960" max="2100"></label></p>
+    <p><label>Loại <select id="kieu"><option>Đề thi</option><option>Lời giải</option></select></label></p>
+    <p><label>Tên hiển thị <input id="nhan" placeholder="Ngày 1, Lý thuyết, Thực hành…"></label></p>
+    <p><label>File PDF (dưới 20 MB) <input id="tep" type="file" accept=".pdf"></label></p>
+    <p><label>Hoặc dán liên kết <input id="lk" type="url" placeholder="https://…"></label></p>
+    <button id="gui">Đăng</button>
+    <p id="bao" role="status"></p>
+  </section>
+</main>
+<script>
+const LOAI = { hsgqg: 'HSG Quốc gia', tst: 'Chọn đội tuyển', apho: 'APhO', eupho: 'EuPhO', ipho: 'IPhO', khac: 'Kì thi khác' };
+const API = 'https://api.github.com/repos/pnhung72/bdhsg-vatli/contents/';
+const $ = s => document.querySelector(s);
+let token = ''; try { token = localStorage.bdhsg_token || ''; } catch {}
+let ds = [], loai = 'hsgqg';
+const el = (t, text) => { const e = document.createElement(t); if (text) e.textContent = text; return e; };
+
+async function goi(path, method = 'GET', body) {
+  const r = await fetch(API + path, { method, cache: 'no-store', body: body && JSON.stringify(body),
+    headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' } });
+  if (r.status === 404 && method === 'GET') return null;
+  if (!r.ok) throw new Error(r.status === 401 ? 'Token sai hoặc hết hạn.' : 'GitHub báo lỗi ' + r.status + '. Hãy thử lại.');
+  return r.json();
+}
+// Đọc danh sách mới nhất, sửa rồi ghi lại
+async function suaDanhSach(sua, ghiChu) {
+  const f = await goi('data/dethi.json');
+  const cu = f ? JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(f.content.replace(/\n/g, '')), c => c.charCodeAt(0)))) : [];
+  const moi = sua(cu);
+  let s = '';
+  new TextEncoder().encode(JSON.stringify(moi, null, 2)).forEach(b => s += String.fromCharCode(b));
+  await goi('data/dethi.json', 'PUT', { message: ghiChu, content: btoa(s), sha: f ? f.sha : undefined });
+  ds = moi;
+}
+function ve() {
+  loai = LOAI[location.hash.slice(1)] ? location.hash.slice(1) : 'hsgqg';
+  $('#ten').textContent = 'Đề thi ' + LOAI[loai];
+  $('#tab').replaceChildren(...Object.entries(LOAI).map(([k, t]) => {
+    const a = el('a', t); a.href = '#' + k;
+    a.style.cssText = 'padding:4px 12px;border:1px solid currentColor;border-radius:99px;text-decoration:none' + (k === loai ? ';font-weight:700;border-width:3px' : '');
+    return a;
+  }));
+  const cua = ds.filter(x => x.loai === loai);
+  const nam = [...new Set(cua.map(x => x.nam))].sort((a, b) => b - a);
+  $('#ds').replaceChildren(...nam.map(n => {
+    const d = el('details'), ul = el('ul');
+    d.open = n === nam[0];
+    cua.filter(x => x.nam === n).sort((a, b) => a.kieu.localeCompare(b.kieu, 'vi')).forEach(x => {
+      const li = el('li'), a = el('a', x.kieu + (x.nhan ? ': ' + x.nhan : ''));
+      a.href = /^(https:\/\/|dethi\/)/.test(x.url) ? x.url : '#'; a.target = '_blank'; a.rel = 'noopener';
+      li.append(a);
+      if (token) { const b = el('button', 'Xóa'); b.style.marginLeft = '12px'; b.onclick = () => xoa(x, b); li.append(b); }
+      ul.append(li);
+    });
+    d.append(el('summary', 'Năm ' + n), ul);
+    return d;
+  }));
+  if (!nam.length) $('#ds').append(el('p', 'Chưa có đề. Thầy sẽ cập nhật dần.'));
+}
+async function xoa(x, nut) {
+  if (!confirm('Xóa ' + x.kieu + ' năm ' + x.nam + '?')) return;
+  nut.disabled = true;
+  try {
+    await suaDanhSach(a => a.filter(y => y.url !== x.url), 'Xoa de ' + x.url);
+    if (x.url.startsWith('dethi/')) {
+      const f = await goi(x.url);
+      if (f) await goi(x.url, 'DELETE', { message: 'Xoa file ' + x.url, sha: f.sha });
+    }
+    ve();
+  } catch (e) { alert(e.message); nut.disabled = false; }
+}
+$('#gui').onclick = async () => {
+  const bao = t => $('#bao').textContent = t;
+  const nam = Number($('#nam').value), kieu = $('#kieu').value, nhan = $('#nhan').value.trim();
+  const tep = $('#tep').files[0];
+  let url = $('#lk').value.trim();
+  if (!(nam >= 1960 && nam <= 2100)) return bao('Hãy nhập năm.');
+  if (!tep && !url.startsWith('https://')) return bao('Hãy chọn file PDF hoặc dán liên kết https.');
+  if (tep && tep.size > 20 * 1024 * 1024) return bao('File lớn hơn 20 MB. Hãy nén lại hoặc dán liên kết.');
+  $('#gui').disabled = true; bao('Đang đăng…');
+  try {
+    if (tep) {
+      url = `dethi/${loai}/${nam}/${kieu === 'Đề thi' ? 'de' : 'loigiai'}-${Date.now()}.pdf`;
+      const content = await new Promise((ok, loi) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = loi; r.readAsDataURL(tep); });
+      await goi(url, 'PUT', { message: 'Them ' + url, content });
+    }
+    await suaDanhSach(a => [...a, { loai, nam, kieu, nhan, url }], 'Them de ' + loai + ' ' + nam);
+    $('#tep').value = $('#lk').value = $('#nhan').value = '';
+    ve(); bao('Đã đăng. File mở được sau 1–3 phút.');
+  } catch (e) { bao(e.message); }
+  $('#gui').disabled = false;
+};
+window.onhashchange = () => { $('#bao').textContent = ''; ve(); };
+$('#them').hidden = !token;
+ve();
+fetch('data/dethi.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : []).then(d => { ds = d; ve(); }).catch(() => {});
+</script>
+</body>
+</html>
