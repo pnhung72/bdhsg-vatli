@@ -25,6 +25,32 @@ const tai = async url => {
 };
 const khongDau = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
 
+// Xóa bài ngay trên trang chủ (chỉ máy đã lưu token mới có nút)
+async function xoaTrenGitHub(id) {
+  const goi = async (path, method = 'GET', body) => {
+    const r = await fetch('https://api.github.com/repos/pnhung72/bdhsg-vatli/contents/' + path, {
+      method, cache: 'no-store', body: body && JSON.stringify(body),
+      headers: { Authorization: 'Bearer ' + localStorage.bdhsg_token, Accept: 'application/vnd.github+json' }
+    });
+    if (r.status === 404 && method === 'GET') return null;
+    if (r.status === 401) throw new Error('Token sai hoặc hết hạn.');
+    if (r.status === 403 || r.status === 404) throw new Error('Token thiếu quyền ghi vào repo.');
+    if (!r.ok) throw new Error('GitHub báo lỗi ' + r.status + '. Hãy thử lại.');
+    return r.json();
+  };
+  const f = await goi('data/lessons.json');
+  if (!f) throw new Error('Không đọc được danh sách bài.');
+  const cu = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(f.content.replace(/\n/g, '')), c => c.charCodeAt(0))));
+  const moi = cu.filter(x => x.id !== id);
+  if (moi.length < cu.length) {
+    let chuoi = '';
+    new TextEncoder().encode(JSON.stringify(moi, null, 2)).forEach(b => chuoi += String.fromCharCode(b));
+    await goi('data/lessons.json', 'PUT', { message: 'Xoa bai ' + id, content: btoa(chuoi), sha: f.sha });
+  }
+  const bai = await goi(`data/lessons/${id}.json`);
+  if (bai) await goi(`data/lessons/${id}.json`, 'DELETE', { message: 'Xoa bai ' + id, sha: bai.sha });
+}
+
 async function trangChu() {
   const ds = (await tai('data/lessons.json')).filter(b => laThay || !b.nhap);
   let lop = '';
@@ -35,6 +61,24 @@ async function trangChu() {
       const li = el('li'), a = el('a', b.tieu_de + (b.nhap ? ' (nháp)' : ''));
       a.href = 'bai.html?id=' + encodeURIComponent(b.id);
       li.append(a, el('span', `Lớp ${b.lop}, ${b.chuyen_de}, mức ${b.muc_do}`));
+      if (laThay) {
+        const x = el('button', 'Xóa');
+        x.type = 'button';
+        x.style.cssText = 'float:right;color:#c62828';
+        x.onclick = async () => {
+          if (!confirm('Xóa hẳn bài này?\n' + b.tieu_de)) return;
+          x.disabled = true; x.textContent = 'Đang xóa…';
+          try {
+            await xoaTrenGitHub(b.id);
+            ds.splice(ds.indexOf(b), 1);
+            ve();
+          } catch (e) {
+            x.disabled = false; x.textContent = 'Xóa';
+            alert(e.message);
+          }
+        };
+        li.prepend(x);
+      }
       return li;
     }));
     if (!loc.length) $('#ds').append(el('li', 'Chưa có bài phù hợp. Thử lớp khác hoặc từ khóa ngắn hơn.'));
