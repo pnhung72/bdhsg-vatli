@@ -153,7 +153,7 @@ $('#gui').onclick = async () => {
 window.onhashchange = () => { $('#bao').textContent = ''; ve(); };
 $('#them').hidden = !token;
 ve();
-fetch('data/dethi.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : []).then(d => { ds = d; ve(); }).catch(() => {});
+fetch('data/dethi.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : []).then(d => { ds = d; ve(); if (token) import('./assets/quet.js').then(m => m.khoiTao({ LOAI, layDs: () => ds, layLoai: () => loai, suaDanhSach, ve })); }).catch(() => {});
 </script>
 </body>
 </html>
