@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Đề thi HSG Vật lí</title>
 <link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
 </head>
 <body>
 <header><a href="./">Bồi dưỡng HSG Vật lí</a></header>
@@ -64,9 +67,16 @@ function ve() {
     cua.filter(x => x.nam === n).sort((a, b) => a.kieu.localeCompare(b.kieu, 'vi')).forEach(x => {
       const li = el('li'), a = el('a', x.kieu + (x.nhan ? ': ' + x.nhan : ''));
       a.href = /^(https:\/\/|dethi\/)/.test(x.url) ? x.url : '#'; a.target = '_blank'; a.rel = 'noopener';
-      a.onclick = e => { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); xem(li, a.href); };
+      const banDich = x.url.endsWith('.txt');
+      if (banDich) a.href = 'dich.html?f=' + encodeURIComponent(x.url);
+      a.onclick = e => { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); xem(li, a.href, banDich); };
       li.append(a);
       if (token) { const b = el('button', 'Xóa'); b.style.marginLeft = '12px'; b.onclick = () => xoa(x, b); li.append(b); }
+      if (token && !banDich) {
+        const b = el('button', 'Dịch'); b.style.marginLeft = '8px';
+        b.onclick = () => import('./assets/dich.js').then(m => m.moDich(li, x.url, chu => dangDich(x, chu))).catch(() => alert('Chưa tải được công cụ dịch. Đợi vài phút rồi bấm Ctrl+Shift+R.'));
+        li.append(b);
+      }
       ul.append(li);
     });
     d.append(el('summary', 'Năm ' + n), ul);
@@ -75,7 +85,7 @@ function ve() {
   if (!nam.length) $('#ds').append(el('p', 'Chưa có đề. Thầy sẽ cập nhật dần.'));
 }
 // Xem đề ngay dưới tên bài. Bấm lần nữa để đóng.
-function xem(li, url) {
+function xem(li, url, banDich) {
   const cu = li.querySelector('.khung');
   if (cu) return cu.remove();
   document.querySelectorAll('.khung').forEach(k => k.remove());
@@ -84,6 +94,7 @@ function xem(li, url) {
   const google = 'https://docs.google.com/gview?embedded=1&url=' + encodeURIComponent(url);
   // Điện thoại thường không hiện được PDF trong khung nên dùng trình xem của Google
   let quaGoogle = matchMedia('(pointer: coarse)').matches || navigator.pdfViewerEnabled === false;
+  if (banDich) quaGoogle = false;
   f.src = quaGoogle ? google : url;
   f.title = 'Xem đề';
   f.style.cssText = 'width:100%;height:80vh;aspect-ratio:auto;border:1px solid #999;background:#fff';
@@ -92,10 +103,19 @@ function xem(li, url) {
   moi.href = url; moi.target = '_blank'; moi.rel = 'noopener';
   moi.style.margin = '0 12px';
   dong.onclick = () => hop.remove();
-  thanh.append(doi, moi, dong);
+  thanh.append(...(banDich ? [moi, dong] : [doi, moi, dong]));
   hop.append(thanh, f);
   li.append(hop);
   hop.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+async function dangDich(x, chu) {
+  const url = `dethi/${x.loai}/${x.nam}/vi-${Date.now()}.txt`;
+  let s = '';
+  new TextEncoder().encode(chu).forEach(b => s += String.fromCharCode(b));
+  await goi(url, 'PUT', { message: 'Them ban dich ' + url, content: btoa(s) });
+  await suaDanhSach(a => [...a, { loai: x.loai, nam: x.nam, kieu: x.kieu, nhan: (x.nhan ? x.nhan + ' ' : '') + '(tiếng Việt)', url }], 'Them ban dich ' + x.loai + ' ' + x.nam);
+  ve();
+  alert('Đã đăng bản dịch. Mở được sau 1–3 phút.');
 }
 async function xoa(x, nut) {
   if (!confirm('Xóa ' + x.kieu + ' năm ' + x.nam + '?')) return;
