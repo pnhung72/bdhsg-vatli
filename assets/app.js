@@ -160,3 +160,6 @@ async function trangBai() {
     });
   dau.after(nav);
 })();
+
+// Nút "Giải đáp" (bình luận YouTube): chỉ trên trang chủ, máy đã lưu token
+if (laThay && !$('#bai') && document.querySelector('header')) import('./giaidap.js').then(m => m.khoiTao()).catch(() => {});
