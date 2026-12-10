@@ -64,6 +64,7 @@ function ve() {
     cua.filter(x => x.nam === n).sort((a, b) => a.kieu.localeCompare(b.kieu, 'vi')).forEach(x => {
       const li = el('li'), a = el('a', x.kieu + (x.nhan ? ': ' + x.nhan : ''));
       a.href = /^(https:\/\/|dethi\/)/.test(x.url) ? x.url : '#'; a.target = '_blank'; a.rel = 'noopener';
+      a.onclick = e => { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); xem(li, a.href); };
       li.append(a);
       if (token) { const b = el('button', 'Xóa'); b.style.marginLeft = '12px'; b.onclick = () => xoa(x, b); li.append(b); }
       ul.append(li);
@@ -72,6 +73,29 @@ function ve() {
     return d;
   }));
   if (!nam.length) $('#ds').append(el('p', 'Chưa có đề. Thầy sẽ cập nhật dần.'));
+}
+// Xem đề ngay dưới tên bài. Bấm lần nữa để đóng.
+function xem(li, url) {
+  const cu = li.querySelector('.khung');
+  if (cu) return cu.remove();
+  document.querySelectorAll('.khung').forEach(k => k.remove());
+  const hop = el('div'), thanh = el('p'), f = el('iframe');
+  hop.className = 'khung';
+  const google = 'https://docs.google.com/gview?embedded=1&url=' + encodeURIComponent(url);
+  // Điện thoại thường không hiện được PDF trong khung nên dùng trình xem của Google
+  let quaGoogle = matchMedia('(pointer: coarse)').matches || navigator.pdfViewerEnabled === false;
+  f.src = quaGoogle ? google : url;
+  f.title = 'Xem đề';
+  f.style.cssText = 'width:100%;height:80vh;aspect-ratio:auto;border:1px solid #999;background:#fff';
+  const doi = el('button', 'Không thấy? Xem cách khác'), moi = el('a', 'Mở thẻ mới'), dong = el('button', 'Đóng');
+  doi.onclick = () => { quaGoogle = !quaGoogle; f.src = quaGoogle ? google : url; };
+  moi.href = url; moi.target = '_blank'; moi.rel = 'noopener';
+  moi.style.margin = '0 12px';
+  dong.onclick = () => hop.remove();
+  thanh.append(doi, moi, dong);
+  hop.append(thanh, f);
+  li.append(hop);
+  hop.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 async function xoa(x, nut) {
   if (!confirm('Xóa ' + x.kieu + ' năm ' + x.nam + '?')) return;
