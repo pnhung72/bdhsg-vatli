@@ -81,3 +81,16 @@ async function trangBai() {
 ($('#bai') ? trangBai() : trangChu()).catch(() => {
   ($('#bai') || $('#ds')).replaceChildren(el('p', 'Không tải được dữ liệu. Kiểm tra đường dẫn bài hoặc thử tải lại trang.'));
 });
+
+// Tab "Soạn bài": chỉ hiện trên trình duyệt đã lưu token ở trang soạn
+(() => {
+  let token = '';
+  try { token = localStorage.bdhsg_token; } catch {}
+  const dau = document.querySelector('header');
+  if (!token || !dau) return;
+  const a = document.createElement('a');
+  a.href = 'admin/';
+  a.textContent = 'Soạn bài';
+  a.style.cssText = 'margin-left:auto;margin-right:16px;padding:4px 14px;border:1px solid currentColor;border-radius:99px;text-decoration:none';
+  dau.insertBefore(a, dau.lastElementChild);
+})();
